@@ -1,7 +1,7 @@
 import os
 import chess
 import chess.engine
-
+from threading import Lock
 from pathlib import Path
 
 
@@ -17,6 +17,7 @@ class StockfishEngine:
 
     def __init__(self):
         self.engine = None
+        self.lock=Lock()
 
     def start(self):
         if not ENGINE_PATH.exists():
@@ -38,6 +39,19 @@ class StockfishEngine:
             self.engine.quit()
             self.engine = None
 
+    def analyze_board(self, board, depth=15):
+
+        if self.engine is None:
+            raise RuntimeError("Stockfish engine is not running.")
+
+        with self.lock:
+            info = self.engine.analyse(
+                board,
+                chess.engine.Limit(depth=depth)
+            )
+
+        return info
+    
     def analyze_position(
         self,
         fen: str,
@@ -52,10 +66,7 @@ class StockfishEngine:
         if not board.is_valid():
             raise ValueError("Invalid chess position.")
 
-        info = self.engine.analyse(
-            board,
-            chess.engine.Limit(depth=depth)
-        )
+        info = self.analyze_board(board, depth)
 
         score = info["score"].white()
 

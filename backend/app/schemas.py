@@ -25,3 +25,8 @@ class ImportedGame(BaseModel):
 class PositionAnalysisRequest(BaseModel):
     fen: str
     depth: int = Field(default=15, ge=1, le=30)
+
+class GameAnalysisRequest(BaseModel):
+    game_url: str
+    username: str = Field(min_length=1)
+    depth: int = Field(default=12, ge=1, le=30)
