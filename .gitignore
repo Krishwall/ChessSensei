@@ -20,4 +20,4 @@ venv/
 .coverage
 
 # Stockfish binary
-backend/engines/stockfish/
+backend/engines/

@@ -5,3 +5,4 @@ python-chess
 pydantic
 pytest
 ruff
+python-dotenv>=1.0
