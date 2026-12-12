@@ -1,8 +1,10 @@
 import chess
 import chess.pgn
 import chess.engine
-
+from app.chess.game_context import get_game_context
 from io import StringIO
+from app.chess.game_statistics import calculate_game_statistics
+from app.chess.opening_detector import detect_opening
 from app.chess.classifier import (
     classify_move,
     calculate_expected_points
@@ -81,6 +83,7 @@ class GameAnalyzer:
 
         game = chess.pgn.read_game(StringIO(pgn_text))
 
+
         if game is None:
             raise ValueError("Invalid PGN.")
 
@@ -90,6 +93,7 @@ class GameAnalyzer:
         if game.headers.get("Variant", "Standard") != "Standard":
             raise ValueError("Only standard chess is supported.")
 
+        opening_info = detect_opening(game)
         board = game.board()
         move_analyses = []
 
@@ -97,7 +101,7 @@ class GameAnalyzer:
             move_number = board.fullmove_number
             color = "white" if board.turn else "black"
             fen_before = board.fen()
-
+            game_context = get_game_context(board)
             before = self.evaluate(board, depth)
 
             best_move_uci = before["best_move_uci"]
@@ -160,6 +164,8 @@ class GameAnalyzer:
             move_analyses.append({
                 "move_number": move_number,
                 "color": color,
+
+
                 "fen_before": fen_before,
                 "fen_after": board.fen(),
                 "played_move": played_move_san,
@@ -173,12 +179,17 @@ class GameAnalyzer:
                 "classification": classification["classification"],
                 "centipawn_loss": classification["centipawn_loss"],
                 "mate_distance_loss": classification["mate_distance_loss"],
-                "special": classification["special"]
+                "special": classification["special"],
+                "game_phase": game_context["phase"],
+                "phase_score": game_context["phase_score"],
+                "fullmove_number": game_context["fullmove_number"],
             })
 
+        game_statistics = calculate_game_statistics(move_analyses)
+
         return {
-            "white": game.headers.get("White"),
-            "black": game.headers.get("Black"),
-            "result": game.headers.get("Result", "*"),
-            "moves": move_analyses
-        }
+            "headers": dict(game.headers),
+            "opening": opening_info,
+            "statistics": game_statistics,
+            "move_analyses": move_analyses,
+                }
