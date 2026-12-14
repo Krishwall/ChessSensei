@@ -113,5 +113,5 @@ class Game(Base):
     move_analyses: Mapped[list["MoveAnalysis"]] = relationship(
         back_populates="game",
         cascade="all, delete-orphan",
-        order_by="MoveAnalysis.id",
+        order_by="MoveAnalysis.ply",
     )
