@@ -1,46 +1,122 @@
 
-import os
 from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, HTTPException, status
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+)
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
+from app.supabase_client import supabase
+
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    x_user_id: str | None = Header(default=None, alias="X-User-ID"),
+    credentials: HTTPAuthorizationCredentials | None = Depends(
+        bearer_scheme
+    ),
     db: Session = Depends(get_db),
 ) -> User:
 
-    # Never allow this temporary authentication mechanism in production.
-    if os.getenv("APP_ENV") != "development":
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Development authentication is disabled.",
-        )
-
-    if not x_user_id:
+    # 1. Ensure the request contains a Bearer token.
+    if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing X-User-ID header.",
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
+    access_token = credentials.credentials
+
+    # 2. Verify the token through Supabase.
     try:
-        user_id = UUID(x_user_id)
-    except ValueError:
+        response = supabase.auth.get_claims(access_token)
+
+        if isinstance(response, dict):
+            claims = response.get("claims", response)
+        else:
+            claims = response.claims
+
+        if not isinstance(claims, dict):
+            raise ValueError("Invalid claims response.")
+
+        supabase_user_id = UUID(claims["sub"])
+        email = claims.get("email")
+
+        if not email:
+            raise ValueError("Email claim missing.")
+
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid user ID.",
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = db.get(User, user_id)
+    # 3. Find the corresponding local user.
+    user = db.get(User, supabase_user_id)
 
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User does not exist.",
+        # Prevent associating an existing account with a different
+        # Supabase identity just because the email matches.
+        email_owner = db.scalar(
+            select(User).where(User.email == email)
         )
+
+        if email_owner is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email is already associated with another account.",
+            )
+
+        user = User(
+            id=supabase_user_id,
+            email=email,
+        )
+
+        db.add(user)
+
+        try:
+            db.commit()
+            db.refresh(user)
+
+        except IntegrityError:
+            db.rollback()
+
+            # Another concurrent request may have created the user.
+            user = db.get(User, supabase_user_id)
+
+            if user is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Unable to create local user account.",
+                )
+
+    else:
+        # Synchronize the email if the user changed it in Supabase.
+        if user.email != email:
+            email_owner = db.scalar(
+                select(User).where(
+                    User.email == email,
+                    User.id != supabase_user_id,
+                )
+            )
+
+            if email_owner is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Email is already associated with another account.",
+                )
+
+            user.email = email
+            db.commit()
+            db.refresh(user)
 
     return user

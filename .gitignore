@@ -1,23 +1,26 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
 # Python
 __pycache__/
 *.py[cod]
 *.egg-info/
+.pytest_cache/
+.coverage
 
 # Virtual environments
 .venv/
 venv/
 
-# Environment variables
-.env
-.env.*
+# Frontend
+node_modules/
+dist/
 
 # IDE
 .vscode/
 .idea/
-
-# Testing
-.pytest_cache/
-.coverage
 
 # Stockfish binary
 backend/engines/
