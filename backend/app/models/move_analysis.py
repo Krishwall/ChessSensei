@@ -147,6 +147,11 @@ class MoveAnalysis(Base):
         nullable=True,
     )
 
+    coach_feedback: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
     game: Mapped["Game"] = relationship(
         back_populates="move_analyses",
     )

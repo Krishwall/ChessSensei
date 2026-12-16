@@ -3,6 +3,8 @@ from collections import Counter, defaultdict
 
 
 CLASSIFICATIONS = [
+    "brilliant",
+    "great",
     "best",
     "excellent",
     "good",

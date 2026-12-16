@@ -48,7 +48,11 @@ class GameRepository:
             result=headers.get("Result"),
             pgn=pgn,
             eco=opening.get("eco"),
-            opening=opening.get("name"),
+            opening=(
+                f"{opening['name']}: {opening['variation']}"
+                if opening.get("name") and opening.get("variation")
+                else opening.get("name")
+            ),
             analysis_status="completed",
             total_moves=len(
                 analysis_result.get("move_analyses", [])
@@ -130,6 +134,7 @@ class GameRepository:
                 is_checkmate=move.get("is_checkmate", False),
 
                 engine_depth=evaluation_before.get("depth"),
+                coach_feedback=move.get("coach_feedback"),
             )
 
             records.append(record)

@@ -114,13 +114,13 @@ class PlayerAnalyticsService:
                     phase_stats["cpl_count"] += 1
 
                 counter_key = {
-                "blunder": "blunders",
-                "mistake": "mistakes",
-                "inaccuracy": "inaccuracies",
-            }.get(classification)
+                    "blunder": "blunders",
+                    "mistake": "mistakes",
+                    "inaccuracy": "inaccuracies",
+                }.get(classification)
 
-            if counter_key:
-                phase_stats[counter_key] += 1
+                if counter_key:
+                    phase_stats[counter_key] += 1
 
             # Determine the player's game result.
             if game.result == "1/2-1/2":

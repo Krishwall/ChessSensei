@@ -1,41 +1,27 @@
+import json
+from pathlib import Path
 
 import chess
 import chess.pgn
 
+CATALOG_PATH = Path(__file__).with_name("openings_catalog.json")
 
-# Initial opening registry.
-# Move sequences are expressed in SAN.
-OPENING_REGISTRY = {
-    ("e4", "c5"): {
-        "eco": None,
-        "name": "Sicilian Defense",
-        "variation": None,
-    },
-    ("e4", "e6"): {
-        "eco": None,
-        "name": "French Defense",
-        "variation": None,
-    },
-    ("e4", "e5", "Nf3", "Nc6", "Bb5"): {
-        "eco": None,
-        "name": "Ruy Lopez",
-        "variation": None,
-    },
-    ("d4", "d5", "c4"): {
-        "eco": None,
-        "name": "Queen's Gambit",
-        "variation": None,
-    },
-    ("e4", "e5", "Nf3", "Nc6", "Bc4"): {
-        "eco": None,
-        "name": "Italian Game",
-        "variation": None,
-    },
-    ("e4", "c6"): {
-        "eco": None,
-        "name": "Caro-Kann Defense",
-        "variation": None,
-    },
+
+def load_openings_catalog() -> list[dict]:
+    with CATALOG_PATH.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+OPENINGS_CATALOG = load_openings_catalog()
+
+# Sequence-keyed registry built from the external openings catalog.
+OPENING_REGISTRY: dict[tuple[str, ...], dict] = {
+    tuple(entry["moves"]): {
+        "eco": entry.get("eco"),
+        "name": entry["name"],
+        "variation": entry.get("variation"),
+    }
+    for entry in OPENINGS_CATALOG
 }
 
 
@@ -69,7 +55,7 @@ def detect_opening_from_headers(headers):
 
 def detect_opening_from_moves(board):
     """
-    Identify an opening using the longest matching SAN prefix.
+    Identify an opening and variation using the longest matching SAN prefix.
     """
     current_board = chess.Board()
     played_moves = []
@@ -96,6 +82,7 @@ def detect_opening_from_moves(board):
 
     return {
         **best_match,
+        "moves_matched": best_length,
         "source": "move_sequence",
     }
 
@@ -103,19 +90,22 @@ def detect_opening_from_moves(board):
 def detect_opening(game: chess.pgn.Game):
     """
     Detect opening using PGN metadata first,
-    then fall back to the move sequence.
+    then fall back to the move sequence catalog.
     """
     header_result = detect_opening_from_headers(game.headers)
 
-    if header_result is not None:
-        return header_result
-
     board = game.board()
-
     for move in game.mainline_moves():
         board.push(move)
 
     move_result = detect_opening_from_moves(board)
+
+    if header_result is not None:
+        if not header_result.get("variation") and move_result is not None:
+            header_result["variation"] = move_result.get("variation")
+        if not header_result.get("name") and move_result is not None:
+            header_result["name"] = move_result.get("name")
+        return header_result
 
     if move_result is not None:
         return move_result

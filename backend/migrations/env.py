@@ -5,7 +5,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.database import Base, DATABASE_URL
-from app.models import User, Player
+from app.models import Game, MoveAnalysis, Player, User
 
 
 config = context.config

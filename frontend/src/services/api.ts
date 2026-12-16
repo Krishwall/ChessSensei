@@ -1,4 +1,3 @@
-
 import axios from 'axios';
 import { supabase } from '../lib/supabase';
 
@@ -7,7 +6,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000,
+  timeout: 180000,
 });
 
 // Attach the current Supabase access token to every request.

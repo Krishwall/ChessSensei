@@ -3,7 +3,7 @@ import chess
 import chess.pgn
 import io
 
-from app.chess.opening_detector import detect_opening
+from app.chess.opening_detector import OPENINGS_CATALOG, detect_opening
 
 
 def create_game(moves):
@@ -79,3 +79,27 @@ def test_headers_take_priority():
 
     assert result["source"] == "pgn_headers"
     assert result["eco"] == "B20"
+
+
+def test_detect_variation_from_catalog():
+    game = create_game("""
+[Event "Test"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *
+""")
+
+    result = detect_opening(game)
+
+    assert result["eco"] == "B90"
+    assert result["name"] == "Sicilian Defense"
+    assert result["variation"] == "Najdorf Variation"
+    assert result["source"] == "move_sequence"
+
+
+def test_all_catalog_openings_have_valid_legal_san_moves():
+    assert len(OPENINGS_CATALOG) >= 100
+    for entry in OPENINGS_CATALOG:
+        board = chess.Board()
+        for san in entry["moves"]:
+            move = board.parse_san(san)
+            board.push(move)

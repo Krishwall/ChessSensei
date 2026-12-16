@@ -253,3 +253,114 @@ def test_missed_immediate_mate_but_still_winning():
     assert result["classification"] == "good"
     assert result["special"] == "missed_faster_mate"
     assert result["mate_distance_loss"] == 2
+
+
+def test_great_move_when_only_best_move_exists():
+    best = chess.engine.PovScore(chess.engine.Cp(220), chess.WHITE)
+    second_best = chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "e2e4",
+        "e2e4",
+        second_best_score=second_best,
+        legal_moves_count=20,
+    )
+
+    assert result["classification"] == "great"
+    assert result["special"] == "only_best_move"
+
+
+def test_best_move_not_great_when_alternatives_are_close():
+    best = chess.engine.PovScore(chess.engine.Cp(120), chess.WHITE)
+    second_best = chess.engine.PovScore(chess.engine.Cp(90), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "e2e4",
+        "e2e4",
+        second_best_score=second_best,
+        legal_moves_count=20,
+    )
+
+    assert result["classification"] == "best"
+
+
+def test_brilliant_move_on_winning_rook_sacrifice():
+    # White rook on e1 sacrifices itself on e7 (defended by Black king on f8 / pawn on d6)
+    board = chess.Board("5k2/4p3/3p4/8/8/8/8/4R2K w - - 0 1")
+    move = chess.Move.from_uci("e1e7")
+    best = chess.engine.PovScore(chess.engine.Cp(350), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "e1e7",
+        "e1e7",
+        board_before=board,
+        played_move=move,
+    )
+
+    assert result["classification"] == "brilliant"
+    assert result["special"] == "major_piece_sacrifice"
+
+
+def test_brilliant_move_on_winning_queen_sacrifice():
+    # White queen sacrifices onto h7 defended by Black's king on g8 with a winning mate
+    board = chess.Board("6k1/7p/8/8/8/8/2Q5/6K1 w - - 0 1")
+    move = chess.Move.from_uci("c2h7")
+    best = chess.engine.PovScore(chess.engine.Mate(3), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "c2h7",
+        "c2h7",
+        board_before=board,
+        played_move=move,
+    )
+
+    assert result["classification"] == "brilliant"
+    assert result["special"] == "major_piece_sacrifice"
+
+
+def test_great_move_when_only_move_avoids_mate():
+    best = chess.engine.PovScore(chess.engine.Cp(10), chess.WHITE)
+    second_best = chess.engine.PovScore(chess.engine.Mate(-2), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "g1h1",
+        "g1h1",
+        second_best_score=second_best,
+        legal_moves_count=12,
+    )
+
+    assert result["classification"] == "great"
+    assert result["special"] == "only_best_move"
+
+
+def test_major_piece_sacrifice_not_brilliant_when_losing():
+    board = chess.Board("6k1/7p/8/8/8/8/2Q5/6K1 w - - 0 1")
+    move = chess.Move.from_uci("c2h7")
+    best = chess.engine.PovScore(chess.engine.Cp(-400), chess.WHITE)
+
+    result = classify_move(
+        best,
+        best,
+        "white",
+        "c2h7",
+        "c2h7",
+        board_before=board,
+        played_move=move,
+    )
+
+    assert result["classification"] != "brilliant"

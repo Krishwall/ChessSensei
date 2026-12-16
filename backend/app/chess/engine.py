@@ -51,6 +51,22 @@ class StockfishEngine:
             )
 
         return info
+
+    def analyze_board_multipv(self, board, depth=15, multipv=2):
+
+        if self.engine is None:
+            raise RuntimeError("Stockfish engine is not running.")
+
+        with self.lock:
+            info = self.engine.analyse(
+                board,
+                chess.engine.Limit(depth=depth),
+                multipv=multipv,
+            )
+
+        if isinstance(info, list):
+            return info
+        return [info]
     
     def analyze_position(
         self,

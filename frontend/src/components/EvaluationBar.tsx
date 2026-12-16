@@ -1,70 +1,87 @@
-
-
 interface EvaluationBarProps {
   evaluation: number | null;
+  mate?: number | null;
+  flipped?: boolean;
 }
 
 export default function EvaluationBar({
   evaluation,
+  mate = null,
+  flipped = false,
 }: EvaluationBarProps) {
-  if (evaluation === null) {
-    return (
-      <p>Stockfish evaluation unavailable for this position.</p>
-    );
+  let whitePct = 50;
+  let label = '0.0';
+
+  if (mate !== null && mate !== undefined) {
+    whitePct = mate > 0 ? 98 : 2;
+    label = `M${Math.abs(mate)}`;
+  } else if (evaluation !== null && evaluation !== undefined) {
+    const centipawns = evaluation * 100;
+    whitePct = Math.min(96, Math.max(4, 100 / (1 + Math.exp(-centipawns / 220))));
+    label = `${evaluation > 0 ? '+' : ''}${evaluation.toFixed(1)}`;
   }
 
-  // Convert pawn evaluation into centipawns for visualization.
-  const centipawns = evaluation * 100;
-
-  const whitePercentage =
-    100 / (1 + Math.exp(-centipawns / 200));
-
-  const blackPercentage = 100 - whitePercentage;
+  const whiteOnBottom = !flipped;
+  const whiteHeight = `${whitePct}%`;
+  const blackHeight = `${100 - whitePct}%`;
 
   return (
-    <div style={{ width: '100%', maxWidth: '560px' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '6px',
+        height: '100%',
+        minHeight: '280px',
+      }}
+      title={`Evaluation: ${label}`}
+    >
       <div
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          marginBottom: '8px',
-          fontWeight: 'bold',
-        }}
-      >
-        <span>
-          White: {evaluation > 0 ? '+' : ''}
-          {evaluation.toFixed(2)}
-        </span>
-
-        <span>
-          Black: {(-evaluation).toFixed(2)}
-        </span>
-      </div>
-
-      <div
-        style={{
-          height: '22px',
-          display: 'flex',
+          width: '28px',
+          flex: 1,
+          borderRadius: '8px',
           overflow: 'hidden',
-          borderRadius: '5px',
-          border: '1px solid #777',
+          border: '1px solid var(--border-strong)',
+          display: 'flex',
+          flexDirection: whiteOnBottom ? 'column' : 'column-reverse',
+          background: '#1e2433',
+          position: 'relative',
         }}
       >
         <div
           style={{
-            width: `${whitePercentage}%`,
-            background: '#f5f5f5',
-            transition: 'width 250ms ease',
+            height: blackHeight,
+            width: '100%',
+            background: '#1e2433',
+            transition: 'height 260ms ease',
           }}
         />
-
         <div
           style={{
-            width: `${blackPercentage}%`,
-            background: '#333',
-            transition: 'width 250ms ease',
+            height: whiteHeight,
+            width: '100%',
+            background: '#f8fafc',
+            transition: 'height 260ms ease',
           }}
         />
+        <span
+          style={{
+            position: 'absolute',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            ...(whitePct >= 50
+              ? { bottom: whiteOnBottom ? '6px' : undefined, top: whiteOnBottom ? undefined : '6px', color: '#0f172a' }
+              : { top: whiteOnBottom ? '6px' : undefined, bottom: whiteOnBottom ? undefined : '6px', color: '#f8fafc' }),
+            fontSize: '10px',
+            fontWeight: 700,
+            fontFamily: 'var(--font-mono)',
+            userSelect: 'none',
+          }}
+        >
+          {label}
+        </span>
       </div>
     </div>
   );
