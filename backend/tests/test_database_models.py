@@ -1,8 +1,7 @@
-
 import uuid
 
 from app.database import Base
-from app.models import User, Player
+from app.models import Player, User
 
 
 def test_user_model_registration():

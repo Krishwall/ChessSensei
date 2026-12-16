@@ -12,7 +12,9 @@ PIECE_VALUES = {
 MAJOR_PIECES = {chess.ROOK, chess.QUEEN}
 
 
-def _cheapest_attacker_value(board: chess.Board, attacker_color: bool, square: int) -> int | None:
+def _cheapest_attacker_value(
+    board: chess.Board, attacker_color: bool, square: int
+) -> int | None:
     attackers = board.attackers(attacker_color, square)
     if not attackers:
         return None
@@ -54,9 +56,8 @@ def is_winning_major_piece_sacrifice(
     played_cp = played_pov.score()
 
     # Must actually help win the match (clear advantage or forced win).
-    is_winning = (
-        (played_mate is not None and played_mate > 0)
-        or (played_cp is not None and played_cp >= 100)
+    is_winning = (played_mate is not None and played_mate > 0) or (
+        played_cp is not None and played_cp >= 100
     )
     if not is_winning:
         return False
@@ -96,7 +97,11 @@ def is_winning_major_piece_sacrifice(
             net_sacrifice = moved_value - captured_value
             if (
                 not defended
-                or (cheapest_opp is not None and cheapest_opp > 0 and cheapest_opp < moved_value)
+                or (
+                    cheapest_opp is not None
+                    and cheapest_opp > 0
+                    and cheapest_opp < moved_value
+                )
                 or net_sacrifice >= 2
             ):
                 return True
@@ -104,7 +109,11 @@ def is_winning_major_piece_sacrifice(
     # Case 2: Another friendly major piece is left hanging / en prise on board_after.
     for sq in chess.SQUARES:
         piece = board_after.piece_at(sq)
-        if piece is None or piece.color != perspective or piece.piece_type not in MAJOR_PIECES:
+        if (
+            piece is None
+            or piece.color != perspective
+            or piece.piece_type not in MAJOR_PIECES
+        ):
             continue
         if sq == played_move.to_square:
             continue
@@ -113,7 +122,9 @@ def is_winning_major_piece_sacrifice(
             defended = board_after.is_attacked_by(perspective, sq)
             cheapest_opp = _cheapest_attacker_value(board_after, opponent, sq)
             if not defended or (
-                cheapest_opp is not None and cheapest_opp > 0 and cheapest_opp < piece_value
+                cheapest_opp is not None
+                and cheapest_opp > 0
+                and cheapest_opp < piece_value
             ):
                 return True
 
@@ -219,10 +230,7 @@ def classify_move(
             "special": None,
         }
 
-    perspective = (
-        chess.WHITE if color == "white"
-        else chess.BLACK
-    )
+    perspective = chess.WHITE if color == "white" else chess.BLACK
 
     best = best_score.pov(perspective)
     played = played_score.pov(perspective)
@@ -230,11 +238,7 @@ def classify_move(
     best_mate = best.mate()
     played_mate = played.mate()
     if best_move_checkmates and not played_move_checkmates:
-
-        perspective = (
-            chess.WHITE if color == "white"
-            else chess.BLACK
-        )
+        perspective = chess.WHITE if color == "white" else chess.BLACK
 
         played = played_score.pov(perspective)
         played_mate = played.mate()
@@ -244,7 +248,7 @@ def classify_move(
                 "classification": "good",
                 "centipawn_loss": None,
                 "mate_distance_loss": played_mate,
-                "special": "missed_faster_mate"
+                "special": "missed_faster_mate",
             }
 
         if played_mate is not None and played_mate < 0:
@@ -252,27 +256,25 @@ def classify_move(
                 "classification": "blunder",
                 "centipawn_loss": None,
                 "mate_distance_loss": None,
-                "special": "allowed_forced_mate"
+                "special": "allowed_forced_mate",
             }
 
         return {
             "classification": "missed_win",
             "centipawn_loss": None,
             "mate_distance_loss": None,
-            "special": "missed_forced_mate"
+            "special": "missed_forced_mate",
         }
     # Handle positions involving forced checkmate.
     if best.is_mate() or played.is_mate():
-
         # The player had a forced win but lost it.
         if best_mate is not None and best_mate > 0:
-
             if played_mate is None:
                 return {
                     "classification": "missed_win",
                     "centipawn_loss": None,
                     "mate_distance_loss": None,
-                    "special": "lost_forced_mate"
+                    "special": "lost_forced_mate",
                 }
 
             if played_mate < 0:
@@ -280,7 +282,7 @@ def classify_move(
                     "classification": "blunder",
                     "centipawn_loss": None,
                     "mate_distance_loss": None,
-                    "special": "allowed_forced_mate"
+                    "special": "allowed_forced_mate",
                 }
 
             # The player still has a forced win,
@@ -288,14 +290,8 @@ def classify_move(
             return {
                 "classification": "good",
                 "centipawn_loss": None,
-                "mate_distance_loss": max(
-                    0, played_mate - best_mate
-                ),
-                "special": (
-                    "missed_faster_mate"
-                    if played_mate > best_mate
-                    else None
-                )
+                "mate_distance_loss": max(0, played_mate - best_mate),
+                "special": ("missed_faster_mate" if played_mate > best_mate else None),
             }
 
         # The best move did not allow a forced mate
@@ -305,24 +301,21 @@ def classify_move(
                 "classification": "blunder",
                 "centipawn_loss": None,
                 "mate_distance_loss": None,
-                "special": "allowed_forced_mate"
+                "special": "allowed_forced_mate",
             }
 
         # The player was already facing forced mate.
         # Check whether their move delays it or escapes it.
         if best_mate is not None and best_mate < 0:
-
             if played_mate is None or played_mate > 0:
                 return {
                     "classification": "good",
                     "centipawn_loss": None,
                     "mate_distance_loss": None,
-                    "special": "escaped_forced_mate"
+                    "special": "escaped_forced_mate",
                 }
 
-            survival_loss = max(
-                0, abs(best_mate) - abs(played_mate)
-            )
+            survival_loss = max(0, abs(best_mate) - abs(played_mate))
 
             if survival_loss >= 3:
                 classification = "blunder"
@@ -337,21 +330,18 @@ def classify_move(
                 "classification": classification,
                 "centipawn_loss": None,
                 "mate_distance_loss": survival_loss,
-                "special": None
+                "special": None,
             }
 
         return {
             "classification": "good",
             "centipawn_loss": None,
             "mate_distance_loss": None,
-            "special": None
+            "special": None,
         }
 
     # Ordinary centipawn comparison.
-    loss = max(
-        0,
-        best.score() - played.score()
-    )
+    loss = max(0, best.score() - played.score())
 
     if loss <= 10:
         classification = "excellent"
@@ -368,7 +358,7 @@ def classify_move(
         "classification": classification,
         "centipawn_loss": loss,
         "mate_distance_loss": None,
-        "special": None
+        "special": None,
     }
 
 
@@ -378,17 +368,13 @@ def calculate_expected_points(score, color, ply, board=None):
     if board is not None and board.is_checkmate():
         return 1.0
 
-    perspective = (
-        chess.WHITE if color == "white"
-        else chess.BLACK
-    )
+    perspective = chess.WHITE if color == "white" else chess.BLACK
 
     player_score = score.pov(perspective)
 
     mate = player_score.mate()
 
     if mate is not None:
-
         if mate > 0:
             return 1.0
 
@@ -398,11 +384,6 @@ def calculate_expected_points(score, color, ply, board=None):
         # Mate(0): opponent is checkmated.
         return 1.0
 
-    wdl = player_score.wdl(
-        model="sf",
-        ply=ply
-    )
+    wdl = player_score.wdl(model="sf", ply=ply)
 
-    return (
-        wdl.wins + 0.5 * wdl.draws
-    ) / 1000
+    return (wdl.wins + 0.5 * wdl.draws) / 1000

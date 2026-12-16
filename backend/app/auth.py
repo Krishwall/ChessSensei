@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
@@ -14,14 +13,11 @@ from app.database import get_db
 from app.models import User
 from app.supabase_client import supabase
 
-
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(
-        bearer_scheme
-    ),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
 
@@ -66,9 +62,7 @@ def get_current_user(
     if user is None:
         # Prevent associating an existing account with a different
         # Supabase identity just because the email matches.
-        email_owner = db.scalar(
-            select(User).where(User.email == email)
-        )
+        email_owner = db.scalar(select(User).where(User.email == email))
 
         if email_owner is not None:
             raise HTTPException(

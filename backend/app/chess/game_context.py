@@ -1,4 +1,3 @@
-
 import chess
 
 PIECE_PHASE_VALUES = {
@@ -8,6 +7,7 @@ PIECE_PHASE_VALUES = {
     chess.KNIGHT: 1,
     chess.PAWN: 0,
 }
+
 
 def calculate_phase_score(board: chess.Board) -> int:
     """
@@ -26,6 +26,7 @@ def calculate_phase_score(board: chess.Board) -> int:
 
     return phase_score
 
+
 def detect_game_phase(board: chess.Board) -> str:
     """
     Classify a chess position into opening, middlegame, or endgame.
@@ -39,6 +40,7 @@ def detect_game_phase(board: chess.Board) -> str:
         return "opening"
 
     return "middlegame"
+
 
 def get_game_context(board: chess.Board) -> dict:
     """

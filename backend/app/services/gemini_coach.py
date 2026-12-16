@@ -49,7 +49,10 @@ class GeminiCoachService:
 
     @staticmethod
     def get_model() -> str:
-        return os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+        return (
+            os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
+            or DEFAULT_GEMINI_MODEL
+        )
 
     @classmethod
     def is_configured(cls) -> bool:
@@ -98,21 +101,13 @@ class GeminiCoachService:
         )
 
         if classification == "brilliant":
-            task_line = (
-                f"In 1 short sentence (max 25 words), praise {played_label} as a brilliant major-piece sacrifice and state the winning tactical idea."
-            )
+            task_line = f"In 1 short sentence (max 25 words), praise {played_label} as a brilliant major-piece sacrifice and state the winning tactical idea."
         elif classification == "great":
-            task_line = (
-                f"In 1 short sentence (max 25 words), praise {played_label} as the only winning move on the board and explain why."
-            )
+            task_line = f"In 1 short sentence (max 25 words), praise {played_label} as the only winning move on the board and explain why."
         elif classification in ("best", "excellent") and played_move == best_move:
-            task_line = (
-                f"In 1 short sentence (max 22 words), explain why {played_label} is the strongest move here."
-            )
+            task_line = f"In 1 short sentence (max 22 words), explain why {played_label} is the strongest move here."
         elif classification in ("best", "excellent", "good"):
-            task_line = (
-                f"In 1-2 short sentences (max 32 words), note why {played_label} works and briefly what {best_label} offered instead."
-            )
+            task_line = f"In 1-2 short sentences (max 32 words), note why {played_label} works and briefly what {best_label} offered instead."
         else:
             task_line = (
                 f"In at most 2 short sentences (max 40 words total): "
@@ -169,7 +164,9 @@ class GeminiCoachService:
         if special_text:
             base = f"{played_label} {special_text}."
         elif cpl is not None:
-            base = f"{played_label} is a {classification} costing {round(float(cpl))} cp."
+            base = (
+                f"{played_label} is a {classification} costing {round(float(cpl))} cp."
+            )
         else:
             base = f"{played_label} is a {classification} that weakens your position."
 
@@ -280,6 +277,7 @@ class GeminiCoachService:
 
         semaphore = asyncio.Semaphore(concurrency)
         async with httpx.AsyncClient(timeout=25.0) as client:
+
             async def _run_one(move: dict[str, Any]) -> dict[str, Any]:
                 async with semaphore:
                     result = await cls.explain_move(move, client=client)

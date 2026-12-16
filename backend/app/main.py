@@ -11,9 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 
 if sys.platform == "win32":
-    asyncio.set_event_loop_policy(
-        asyncio.WindowsProactorEventLoopPolicy()
-    )
+    asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
 from app.auth import get_current_user
 from app.chess.analyzer import GameAnalyzer
@@ -461,9 +459,7 @@ async def coach_all_game_moves(
         raise HTTPException(status_code=404, detail="Game not found.")
 
     target_moves = [
-        move
-        for move in game.move_analyses
-        if force or not move.coach_feedback
+        move for move in game.move_analyses if force or not move.coach_feedback
     ]
 
     move_map = {move.ply: move for move in game.move_analyses}

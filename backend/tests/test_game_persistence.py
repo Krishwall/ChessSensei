@@ -1,21 +1,17 @@
-
 import uuid
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
-from app.models import User, Game, MoveAnalysis
-
+from app.models import Game, MoveAnalysis, User
 from app.services.game_persistence import (
-    GamePersistenceService,
     DuplicateGameError,
+    GamePersistenceService,
 )
 
 
 def create_test_user(db):
-    user = User(
-        email=f"test-{uuid.uuid4()}@example.com"
-    )
+    user = User(email=f"test-{uuid.uuid4()}@example.com")
 
     db.add(user)
     db.commit()
@@ -90,7 +86,7 @@ def test_save_complete_game(db_session):
         user_id=user.id,
         platform="chess.com",
         external_id="test-game-001",
-        pgn='1. e4 e5 *',
+        pgn="1. e4 e5 *",
         analysis_result=create_sample_analysis(),
     )
 
@@ -161,8 +157,6 @@ def test_failed_save_rolls_back_game(db_session):
 
     assert count == 0
 
-    move_count = db_session.scalar(
-        select(func.count()).select_from(MoveAnalysis)
-    )
+    move_count = db_session.scalar(select(func.count()).select_from(MoveAnalysis))
 
     assert move_count == 0

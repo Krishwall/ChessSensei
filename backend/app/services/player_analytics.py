@@ -1,4 +1,3 @@
-
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, or_, select
@@ -8,7 +7,6 @@ from app.models import Game
 
 
 class PlayerAnalyticsService:
-
     @staticmethod
     def get_player_analytics(
         db: Session,
@@ -56,15 +54,9 @@ class PlayerAnalyticsService:
         opening_counts = Counter()
 
         for game in games:
-            is_white = (
-                (game.white_player or "").lower()
-                == normalized_username
-            )
+            is_white = (game.white_player or "").lower() == normalized_username
 
-            is_black = (
-                (game.black_player or "").lower()
-                == normalized_username
-            )
+            is_black = (game.black_player or "").lower() == normalized_username
 
             if is_white == is_black:
                 continue
@@ -72,9 +64,7 @@ class PlayerAnalyticsService:
             player_color = "white" if is_white else "black"
 
             player_moves = [
-                move
-                for move in game.move_analyses
-                if move.color == player_color
+                move for move in game.move_analyses if move.color == player_color
             ]
 
             total_player_moves += len(player_moves)
@@ -83,9 +73,7 @@ class PlayerAnalyticsService:
             game_blunders = 0
 
             for move in player_moves:
-                classification = (
-                    move.classification or "unclassified"
-                ).lower()
+                classification = (move.classification or "unclassified").lower()
 
                 classification_counts[classification] += 1
 
@@ -98,9 +86,7 @@ class PlayerAnalyticsService:
                     game_cpl.append(cpl)
 
                 if move.expected_points_loss is not None:
-                    all_epl.append(
-                        float(move.expected_points_loss)
-                    )
+                    all_epl.append(float(move.expected_points_loss))
 
                 phase = move.game_phase or "unknown"
                 phase_stats = phase_data[phase]
@@ -108,9 +94,7 @@ class PlayerAnalyticsService:
                 phase_stats["moves"] += 1
 
                 if move.centipawn_loss is not None:
-                    phase_stats["total_cpl"] += float(
-                        move.centipawn_loss
-                    )
+                    phase_stats["total_cpl"] += float(move.centipawn_loss)
                     phase_stats["cpl_count"] += 1
 
                 counter_key = {
@@ -125,12 +109,8 @@ class PlayerAnalyticsService:
             # Determine the player's game result.
             if game.result == "1/2-1/2":
                 draws += 1
-            elif (
-                game.result == "1-0"
-                and player_color == "white"
-            ) or (
-                game.result == "0-1"
-                and player_color == "black"
+            elif (game.result == "1-0" and player_color == "white") or (
+                game.result == "0-1" and player_color == "black"
             ):
                 wins += 1
             elif game.result in ("1-0", "0-1"):
@@ -139,25 +119,23 @@ class PlayerAnalyticsService:
             opening_name = game.opening or "Unknown"
             opening_counts[opening_name] += 1
 
-            recent_games.append({
-                "game_id": str(game.id),
-                "played_at": game.created_at,
-                "opening": opening_name,
-                "result": game.result,
-                "player_color": player_color,
-                "moves": len(player_moves),
-                "average_cpl": (
-                    round(sum(game_cpl) / len(game_cpl), 2)
-                    if game_cpl else None
-                ),
-                "blunders": game_blunders,
-            })
+            recent_games.append(
+                {
+                    "game_id": str(game.id),
+                    "played_at": game.created_at,
+                    "opening": opening_name,
+                    "result": game.result,
+                    "player_color": player_color,
+                    "moves": len(player_moves),
+                    "average_cpl": (
+                        round(sum(game_cpl) / len(game_cpl), 2) if game_cpl else None
+                    ),
+                    "blunders": game_blunders,
+                }
+            )
 
         def average(values):
-            return (
-                round(sum(values) / len(values), 3)
-                if values else None
-            )
+            return round(sum(values) / len(values), 3) if values else None
 
         phase_summary = {}
 
@@ -169,7 +147,8 @@ class PlayerAnalyticsService:
                         values["total_cpl"] / values["cpl_count"],
                         2,
                     )
-                    if values["cpl_count"] else None
+                    if values["cpl_count"]
+                    else None
                 ),
                 "blunders": values["blunders"],
                 "mistakes": values["mistakes"],
@@ -188,16 +167,13 @@ class PlayerAnalyticsService:
                 "draws": draws,
                 "losses": losses,
                 "win_rate": (
-                    round(wins / completed_games * 100, 2)
-                    if completed_games else None
+                    round(wins / completed_games * 100, 2) if completed_games else None
                 ),
             },
             "performance": {
                 "average_cpl": average(all_cpl),
                 "average_expected_points_loss": average(all_epl),
-                "classification_counts": dict(
-                    classification_counts
-                ),
+                "classification_counts": dict(classification_counts),
             },
             "phase_performance": phase_summary,
             "opening_frequency": [

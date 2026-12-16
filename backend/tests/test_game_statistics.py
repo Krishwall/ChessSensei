@@ -1,4 +1,3 @@
-
 from app.chess.game_statistics import calculate_game_statistics
 
 

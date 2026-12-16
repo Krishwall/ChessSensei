@@ -1,4 +1,3 @@
-
 from getpass import getpass
 
 import httpx
@@ -12,10 +11,12 @@ def main():
 
     try:
         # 1. Authenticate with Supabase.
-        response = supabase.auth.sign_in_with_password({
-            "email": email,
-            "password": password,
-        })
+        response = supabase.auth.sign_in_with_password(
+            {
+                "email": email,
+                "password": password,
+            }
+        )
 
         session = response.session
 
@@ -25,7 +26,7 @@ def main():
 
         access_token = session.access_token
 
-                # Diagnose JWT verification independently of FastAPI.
+        # Diagnose JWT verification independently of FastAPI.
         try:
             claims_response = supabase.auth.get_claims(access_token)
 
@@ -34,8 +35,12 @@ def main():
             else:
                 claims = claims_response.claims
 
-            print("Response keys:", list(claims_response.keys())
-                if isinstance(claims_response, dict) else "Object")
+            print(
+                "Response keys:",
+                list(claims_response.keys())
+                if isinstance(claims_response, dict)
+                else "Object",
+            )
             print("Claims keys:", list(claims.keys()))
             print("User ID:", claims.get("sub"))
             print("Email present:", bool(claims.get("email")))
@@ -44,15 +49,13 @@ def main():
             print("JWT verification failed.")
             print("Exception type:", type(exc).__name__)
             print("Exception:", str(exc))
-            
+
         print("\nSupabase login successful.")
 
         # 2. Call a protected FastAPI endpoint.
         api_response = httpx.get(
             "http://127.0.0.1:8000/api/v1/games",
-            headers={
-                "Authorization": f"Bearer {access_token}"
-            },
+            headers={"Authorization": f"Bearer {access_token}"},
             timeout=15.0,
         )
 

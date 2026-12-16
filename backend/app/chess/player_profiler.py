@@ -1,6 +1,4 @@
-
 from collections import Counter, defaultdict
-
 
 CLASSIFICATIONS = [
     "brilliant",
@@ -16,7 +14,6 @@ CLASSIFICATIONS = [
 
 
 class PlayerProfiler:
-
     def __init__(self, player_name):
         self.player_name = player_name.strip().lower()
 
@@ -93,20 +90,16 @@ class PlayerProfiler:
             phase_summary[phase] = {
                 "total_moves": len(moves),
                 "blunders": sum(
-                    move.get("classification") == "blunder"
-                    for move in moves
+                    move.get("classification") == "blunder" for move in moves
                 ),
                 "mistakes": sum(
-                    move.get("classification") == "mistake"
-                    for move in moves
+                    move.get("classification") == "mistake" for move in moves
                 ),
                 "inaccuracies": sum(
-                    move.get("classification") == "inaccuracy"
-                    for move in moves
+                    move.get("classification") == "inaccuracy" for move in moves
                 ),
                 "average_centipawn_loss": (
-                    round(sum(valid_cpl) / len(valid_cpl), 2)
-                    if valid_cpl else None
+                    round(sum(valid_cpl) / len(valid_cpl), 2) if valid_cpl else None
                 ),
             }
 
@@ -115,30 +108,27 @@ class PlayerProfiler:
             "games_analyzed": total_games,
             "total_moves": total_moves,
             "classification_counts": {
-                classification: classification_counts.get(
-                    classification, 0
-                )
+                classification: classification_counts.get(classification, 0)
                 for classification in CLASSIFICATIONS
             },
             "average_centipawn_loss": (
                 round(sum(centipawn_losses) / len(centipawn_losses), 2)
-                if centipawn_losses else None
+                if centipawn_losses
+                else None
             ),
             "average_expected_points_loss": (
                 round(
-                    sum(expected_points_losses)
-                    / len(expected_points_losses),
+                    sum(expected_points_losses) / len(expected_points_losses),
                     4,
                 )
-                if expected_points_losses else None
+                if expected_points_losses
+                else None
             ),
             "phase_statistics": phase_summary,
             "special_events": dict(special_events),
         }
 
-        profile["weaknesses"] = self._identify_weaknesses(
-            profile
-        )
+        profile["weaknesses"] = self._identify_weaknesses(profile)
 
         return profile
 
@@ -161,27 +151,31 @@ class PlayerProfiler:
             mistake_rate = stats["mistakes"] / moves
 
             if blunder_rate >= 0.10:
-                weaknesses.append({
-                    "area": phase,
-                    "issue": "frequent_blunders",
-                    "severity": "high",
-                    "evidence": {
-                        "blunders": stats["blunders"],
-                        "moves": moves,
-                        "rate": round(blunder_rate, 3),
-                    },
-                })
+                weaknesses.append(
+                    {
+                        "area": phase,
+                        "issue": "frequent_blunders",
+                        "severity": "high",
+                        "evidence": {
+                            "blunders": stats["blunders"],
+                            "moves": moves,
+                            "rate": round(blunder_rate, 3),
+                        },
+                    }
+                )
 
             elif mistake_rate >= 0.15:
-                weaknesses.append({
-                    "area": phase,
-                    "issue": "frequent_mistakes",
-                    "severity": "medium",
-                    "evidence": {
-                        "mistakes": stats["mistakes"],
-                        "moves": moves,
-                        "rate": round(mistake_rate, 3),
-                    },
-                })
+                weaknesses.append(
+                    {
+                        "area": phase,
+                        "issue": "frequent_mistakes",
+                        "severity": "medium",
+                        "evidence": {
+                            "mistakes": stats["mistakes"],
+                            "moves": moves,
+                            "rate": round(mistake_rate, 3),
+                        },
+                    }
+                )
 
         return weaknesses

@@ -1,6 +1,4 @@
-
 import pytest
-
 from sqlalchemy.orm import Session
 
 from app.database import engine

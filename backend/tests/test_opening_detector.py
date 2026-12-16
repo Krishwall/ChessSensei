@@ -1,7 +1,7 @@
+import io
 
 import chess
 import chess.pgn
-import io
 
 from app.chess.opening_detector import OPENINGS_CATALOG, detect_opening
 

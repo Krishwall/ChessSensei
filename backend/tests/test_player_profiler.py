@@ -1,4 +1,3 @@
-
 from app.chess.player_profiler import PlayerProfiler
 
 

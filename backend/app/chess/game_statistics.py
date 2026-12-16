@@ -1,6 +1,4 @@
-
 from collections import Counter, defaultdict
-
 
 CLASSIFICATIONS = [
     "brilliant",
@@ -25,16 +23,9 @@ def calculate_average(values):
 
 
 def calculate_player_statistics(move_analyses, color):
-    player_moves = [
-        move
-        for move in move_analyses
-        if move["color"] == color
-    ]
+    player_moves = [move for move in move_analyses if move["color"] == color]
 
-    classification_counts = Counter(
-        move["classification"]
-        for move in player_moves
-    )
+    classification_counts = Counter(move["classification"] for move in player_moves)
 
     phase_statistics = defaultdict(list)
 
@@ -53,17 +44,10 @@ def calculate_player_statistics(move_analyses, color):
             "average_expected_points_loss": calculate_average(
                 [move.get("expected_points_loss") for move in moves]
             ),
-            "blunders": sum(
-                move["classification"] == "blunder"
-                for move in moves
-            ),
-            "mistakes": sum(
-                move["classification"] == "mistake"
-                for move in moves
-            ),
+            "blunders": sum(move["classification"] == "blunder" for move in moves),
+            "mistakes": sum(move["classification"] == "mistake" for move in moves),
             "inaccuracies": sum(
-                move["classification"] == "inaccuracy"
-                for move in moves
+                move["classification"] == "inaccuracy" for move in moves
             ),
         }
 

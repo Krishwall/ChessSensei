@@ -1,4 +1,3 @@
-
 from sqlalchemy.orm import Session
 
 from app.repositories.game_repository import GameRepository
@@ -13,8 +12,6 @@ class InvalidAnalysisResultError(Exception):
 
 
 class GamePersistenceService:
-
-    
     @staticmethod
     def save_analyzed_game(
         db: Session,
@@ -76,4 +73,3 @@ class GamePersistenceService:
         except Exception:
             db.rollback()
             raise
-

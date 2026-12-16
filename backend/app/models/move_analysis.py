@@ -1,12 +1,11 @@
-
 import uuid
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Float,
     ForeignKey,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
