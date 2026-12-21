@@ -1,6 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock
 
-from app.services.gemini_coach import GeminiCoachService
+from app.services.gemini_coach import DEFAULT_BATCH_CHUNK_SIZE, GeminiCoachService
 
 
 def _run_coro(coro):
@@ -157,3 +157,43 @@ def test_explain_moves_batch_chunks_multiple_moves_into_one_call(monkeypatch):
     assert results[1]["source"] == "gemini"
     assert results[1]["feedback"] == "1... c5 fights for d4 right away."
     mock_client.post.assert_awaited_once()
+
+
+def test_partition_batch_moves_skips_llm_for_book_moves(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-123")
+
+    moves = [
+        {
+            "ply": 1,
+            "move_number": 1,
+            "color": "white",
+            "played_move": "e4",
+            "best_move": "e4",
+            "classification": "book",
+        },
+        {
+            "ply": 2,
+            "move_number": 1,
+            "color": "black",
+            "played_move": "c5",
+            "best_move": "c5",
+            "classification": "book",
+        },
+        {
+            "ply": 3,
+            "move_number": 2,
+            "color": "white",
+            "played_move": "Qh5",
+            "best_move": "Nf3",
+            "classification": "inaccuracy",
+        },
+    ]
+
+    results_by_index, ai_targets = GeminiCoachService.partition_batch_moves(moves)
+
+    assert DEFAULT_BATCH_CHUNK_SIZE == 40
+    assert sorted(results_by_index.keys()) == [0, 1]
+    assert results_by_index[0]["source"] == "book_theory"
+    assert results_by_index[1]["source"] == "book_theory"
+    assert len(ai_targets) == 1
+    assert ai_targets[0] == (2, moves[2])

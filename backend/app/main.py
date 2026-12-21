@@ -160,7 +160,7 @@ async def _attach_gemini_coaching(analysis_result: dict) -> None:
     for move in move_analyses:
         ply = (move["move_number"] - 1) * 2 + (1 if move["color"] == "white" else 2)
         entry = by_ply.get(ply)
-        if entry and entry.get("source") == "gemini":
+        if entry and entry.get("source") in ("gemini", "book_theory"):
             move["coach_feedback"] = entry["feedback"]
 
 @app.get("/health")
@@ -501,7 +501,7 @@ async def coach_all_game_moves(
         for item in results:
             ply = item["ply"]
             generated_by_ply[ply] = item
-            if item["source"] == "gemini" and ply in move_map:
+            if item["source"] in ("gemini", "book_theory") and ply in move_map:
                 move_map[ply].coach_feedback = item["feedback"]
                 updated = True
 

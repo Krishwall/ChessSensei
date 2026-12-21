@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-DEFAULT_BATCH_CHUNK_SIZE = 15
+DEFAULT_BATCH_CHUNK_SIZE = 40
 
 
 def _uci_pv_to_san(fen: str, pv_uci: list[str] | None, max_plies: int = 5) -> str:
@@ -363,7 +363,7 @@ class GeminiCoachService:
 
         generation_config: dict[str, Any] = {
             "temperature": 0.3,
-            "maxOutputTokens": max(400, len(chunk) * 75),
+            "maxOutputTokens": min(8192, max(600, len(chunk) * 85)),
             "responseMimeType": "application/json",
         }
         if "2.5" in model:
@@ -416,6 +416,29 @@ class GeminiCoachService:
         return results
 
     @classmethod
+    def partition_batch_moves(
+        cls,
+        moves: list[dict[str, Any]],
+    ) -> tuple[dict[int, dict[str, Any]], list[tuple[int, dict[str, Any]]]]:
+        results_by_index: dict[int, dict[str, Any]] = {}
+        ai_targets: list[tuple[int, dict[str, Any]]] = []
+        configured = cls.is_configured()
+
+        for idx, move in enumerate(moves):
+            cls_name = (move.get("classification") or "").lower()
+            if cls_name == "book":
+                results_by_index[idx] = {
+                    "ply": move.get("ply"),
+                    "feedback": cls.build_fallback_feedback(move),
+                    "source": "book_theory",
+                    "ai_configured": configured,
+                }
+            else:
+                ai_targets.append((idx, move))
+
+        return results_by_index, ai_targets
+
+    @classmethod
     async def explain_moves_batch(
         cls,
         moves: list[dict[str, Any]],
@@ -425,28 +448,46 @@ class GeminiCoachService:
         if not moves:
             return []
 
+        results_by_index, ai_targets = cls.partition_batch_moves(moves)
+
+        if not ai_targets:
+            return [results_by_index[i] for i in range(len(moves))]
+
         if not cls.is_configured():
-            return [
-                {
-                    "ply": m.get("ply"),
-                    "feedback": cls.build_fallback_feedback(m),
+            for idx, move in ai_targets:
+                results_by_index[idx] = {
+                    "ply": move.get("ply"),
+                    "feedback": cls.build_fallback_feedback(move),
                     "source": "engine_fallback",
                     "ai_configured": False,
                 }
-                for m in moves
-            ]
+            return [results_by_index[i] for i in range(len(moves))]
 
         chunks = [
-            moves[i : i + chunk_size] for i in range(0, len(moves), chunk_size)
+            ai_targets[i : i + chunk_size]
+            for i in range(0, len(ai_targets), chunk_size)
         ]
 
         semaphore = asyncio.Semaphore(max(1, concurrency))
-        async with httpx.AsyncClient(timeout=35.0) as client:
+        async with httpx.AsyncClient(timeout=45.0) as client:
 
-            async def _run_chunk(chunk: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            async def _run_chunk(
+                chunk_pairs: list[tuple[int, dict[str, Any]]],
+            ) -> list[tuple[int, dict[str, Any]]]:
                 async with semaphore:
-                    return await cls._explain_moves_chunk(chunk, client=client)
+                    chunk_moves = [m for _, m in chunk_pairs]
+                    chunk_res = await cls._explain_moves_chunk(
+                        chunk_moves, client=client
+                    )
+                    return [
+                        (pair_idx, res)
+                        for (pair_idx, _), res in zip(chunk_pairs, chunk_res, strict=True)
+                    ]
 
             chunk_results = await asyncio.gather(*(_run_chunk(c) for c in chunks))
 
-        return [item for group in chunk_results for item in group]
+        for group in chunk_results:
+            for idx, res in group:
+                results_by_index[idx] = res
+
+        return [results_by_index[i] for i in range(len(moves))]
