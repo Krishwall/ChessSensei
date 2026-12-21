@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401
 from app.database import DATABASE_URL, Base
 
 config = context.config
@@ -14,9 +15,10 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 # Load the database URL from the application configuration.
+# Escape '%' for configparser interpolation.
 config.set_main_option(
     "sqlalchemy.url",
-    DATABASE_URL.render_as_string(hide_password=False),
+    DATABASE_URL.render_as_string(hide_password=False).replace("%", "%%"),
 )
 
 

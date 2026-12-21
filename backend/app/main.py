@@ -1,10 +1,11 @@
 import asyncio
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session, selectinload
@@ -69,10 +70,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+def _parse_cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "*").strip()
+    if not raw or raw == "*":
+        return ["*"]
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+
+
+cors_origins = _parse_cors_origins()
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -141,7 +151,13 @@ async def _attach_gemini_coaching(analysis_result: dict) -> None:
         if entry and entry.get("source") == "gemini":
             move["coach_feedback"] = entry["feedback"]
 
-
+@app.get("/health")
+async def health_check(response: Response):
+    engine_ready = stockfish.engine is not None
+    if not engine_ready:
+        response.status_code = 503
+        return {"status": "unhealthy", "stockfish": False}
+    return {"status": "healthy", "stockfish": True}
 @app.get("/")
 def root():
     return {

@@ -24,3 +24,7 @@ dist/
 
 # Stockfish binary
 backend/engines/
+
+# Stockfish binaries
+engines/stockfish/*
+!engines/stockfish/.gitkeep

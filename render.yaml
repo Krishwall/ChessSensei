@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: chesssensei-api
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: RENDER
+        value: "true"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: STOCKFISH_PATH
+        value: /usr/games/stockfish
+      - key: STOCKFISH_THREADS
+        value: "1"
+      - key: STOCKFISH_HASH
+        value: "64"
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
