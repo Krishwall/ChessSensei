@@ -77,11 +77,23 @@ def _parse_cors_origins() -> list[str]:
     return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
 
 
+def _parse_cors_origin_regex() -> str | None:
+    explicit = os.getenv("CORS_ORIGIN_REGEX", "").strip()
+    if explicit:
+        return explicit
+    # Allow Vercel preview/production subdomains automatically unless wildcard is active
+    if _parse_cors_origins() != ["*"]:
+        return r"https://.*\.vercel\.app"
+    return None
+
+
 cors_origins = _parse_cors_origins()
+cors_origin_regex = _parse_cors_origin_regex()
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
+    allow_origin_regex=cors_origin_regex,
     allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,6 +1,6 @@
 from app.chess.engine import _default_hash_mb, _default_threads, resolve_engine_path
 from app.database import build_database_url
-from app.main import _parse_cors_origins
+from app.main import _parse_cors_origin_regex, _parse_cors_origins
 
 
 def test_build_database_url_normalizes_postgres_schemes(monkeypatch):
@@ -56,3 +56,8 @@ def test_parse_cors_origins(monkeypatch):
 
     monkeypatch.setenv("CORS_ORIGINS", "*")
     assert _parse_cors_origins() == ["*"]
+    monkeypatch.delenv("CORS_ORIGIN_REGEX", raising=False)
+    assert _parse_cors_origin_regex() is None
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://chesssensei.vercel.app")
+    assert _parse_cors_origin_regex() == r"https://.*\.vercel\.app"

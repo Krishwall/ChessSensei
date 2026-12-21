@@ -100,3 +100,60 @@ def test_explain_move_with_gemini_api_response(monkeypatch):
     assert "Qh4" in result["feedback"]
     assert "Be7" in result["feedback"]
     mock_client.post.assert_awaited_once()
+
+
+def test_explain_moves_batch_chunks_multiple_moves_into_one_call(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-123")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
+
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.headers = {}
+    mock_response.raise_for_status = MagicMock()
+    mock_response.json.return_value = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "text": (
+                                '[{"ply": 1, "feedback": "1. e4 claims central space cleanly."},'
+                                '{"ply": 2, "feedback": "1... c5 fights for d4 right away."}]'
+                            )
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+
+    mock_client = MagicMock()
+    mock_client.post = AsyncMock(return_value=mock_response)
+
+    moves = [
+        {
+            "ply": 1,
+            "move_number": 1,
+            "color": "white",
+            "played_move": "e4",
+            "best_move": "e4",
+            "classification": "best",
+        },
+        {
+            "ply": 2,
+            "move_number": 1,
+            "color": "black",
+            "played_move": "c5",
+            "best_move": "c5",
+            "classification": "best",
+        },
+    ]
+
+    results = _run_coro(GeminiCoachService._explain_moves_chunk(moves, client=mock_client))
+
+    assert len(results) == 2
+    assert results[0]["source"] == "gemini"
+    assert results[0]["feedback"] == "1. e4 claims central space cleanly."
+    assert results[1]["source"] == "gemini"
+    assert results[1]["feedback"] == "1... c5 fights for d4 right away."
+    mock_client.post.assert_awaited_once()

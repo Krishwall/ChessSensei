@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 from typing import Any
@@ -13,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_BATCH_CHUNK_SIZE = 15
 
 
 def _uci_pv_to_san(fen: str, pv_uci: list[str] | None, max_plies: int = 5) -> str:
@@ -35,6 +37,37 @@ def _uci_pv_to_san(fen: str, pv_uci: list[str] | None, max_plies: int = 5) -> st
 def _format_move_label(move_number: int, color: str, san: str) -> str:
     dots = "." if color == "white" else "..."
     return f"{move_number}{dots} {san}"
+
+
+def _extract_text_from_response(data: dict[str, Any]) -> str:
+    candidates = data.get("candidates") or []
+    text_parts: list[str] = []
+    if candidates:
+        parts = candidates[0].get("content", {}).get("parts", [])
+        for part in parts:
+            if isinstance(part, dict) and part.get("text"):
+                text_parts.append(part["text"].strip())
+    return " ".join(text_parts).strip()
+
+
+def _parse_batch_json(raw_text: str) -> dict[int, str]:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
+
+    parsed = json.loads(cleaned)
+    items = parsed if isinstance(parsed, list) else parsed.get("moves", [])
+    result: dict[int, str] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        ply = item.get("ply")
+        feedback = item.get("feedback")
+        if isinstance(ply, int) and isinstance(feedback, str) and feedback.strip():
+            result[ply] = feedback.strip()
+    return result
 
 
 class GeminiCoachService:
@@ -129,6 +162,50 @@ class GeminiCoachService:
         return system_instruction, user_prompt
 
     @staticmethod
+    def build_batch_prompt(moves: list[dict[str, Any]]) -> tuple[str, str]:
+        system_instruction = (
+            "You are ChessSensei, a crisp chess coach. "
+            "For each chess move in the JSON input, write a super short coaching note "
+            "(1-2 sentences, max 35 words each, plain text, no markdown). "
+            "For mistakes/blunders/inaccuracies, state what went wrong and what best_move achieves instead. "
+            "For brilliant/great/best/excellent/good moves, briefly state why it works. "
+            'Return ONLY a JSON array of objects: [{"ply": <int>, "feedback": "<string>"}].'
+        )
+
+        compact_moves = []
+        for m in moves:
+            cpl = m.get("centipawn_loss")
+            pv_san = _uci_pv_to_san(m.get("fen_before", ""), m.get("principal_variation"), max_plies=4)
+            compact_moves.append(
+                {
+                    "ply": m.get("ply"),
+                    "move": _format_move_label(
+                        m.get("move_number", 1),
+                        m.get("color", "white"),
+                        m.get("played_move", ""),
+                    ),
+                    "best_move": (
+                        _format_move_label(
+                            m.get("move_number", 1),
+                            m.get("color", "white"),
+                            m["best_move"],
+                        )
+                        if m.get("best_move")
+                        else None
+                    ),
+                    "classification": (m.get("classification") or "good").lower(),
+                    "cpl": round(float(cpl)) if cpl is not None else None,
+                    "phase": m.get("game_phase") or "middlegame",
+                    "special": m.get("special"),
+                    "best_line": pv_san,
+                    "fen_before": m.get("fen_before", ""),
+                }
+            )
+
+        user_prompt = json.dumps(compact_moves, separators=(",", ":"))
+        return system_instruction, user_prompt
+
+    @staticmethod
     def build_fallback_feedback(move: dict[str, Any]) -> str:
         move_number = move.get("move_number", 1)
         color = move.get("color", "white")
@@ -175,6 +252,36 @@ class GeminiCoachService:
         return base
 
     @classmethod
+    async def _post_with_retry(
+        cls,
+        http_client: httpx.AsyncClient,
+        url: str,
+        payload: dict[str, Any],
+        headers: dict[str, str],
+        max_retries: int = 2,
+    ) -> httpx.Response:
+        gen_config = payload.get("generationConfig", {})
+
+        for attempt in range(max_retries + 1):
+            response = await http_client.post(url, json=payload, headers=headers)
+            if response.status_code == 400 and "thinkingConfig" in gen_config:
+                gen_config.pop("thinkingConfig", None)
+                response = await http_client.post(url, json=payload, headers=headers)
+
+            if response.status_code in (429, 503) and attempt < max_retries:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = min(8.0, float(retry_after)) if retry_after else 1.5 * (attempt + 1)
+                except ValueError:
+                    delay = 1.5 * (attempt + 1)
+                await asyncio.sleep(delay)
+                continue
+
+            return response
+
+        return response
+
+    @classmethod
     async def explain_move(
         cls,
         move: dict[str, Any],
@@ -214,27 +321,12 @@ class GeminiCoachService:
         http_client = client or httpx.AsyncClient(timeout=20.0)
 
         try:
-            response = await http_client.post(url, json=payload, headers=headers)
-            if response.status_code == 400 and "thinkingConfig" in generation_config:
-                generation_config.pop("thinkingConfig", None)
-                response = await http_client.post(url, json=payload, headers=headers)
-
+            response = await cls._post_with_retry(http_client, url, payload, headers)
             response.raise_for_status()
-            data = response.json()
-
-            candidates = data.get("candidates") or []
-            text_parts: list[str] = []
-            if candidates:
-                parts = candidates[0].get("content", {}).get("parts", [])
-                for part in parts:
-                    if isinstance(part, dict) and part.get("text"):
-                        text_parts.append(part["text"].strip())
-
-            feedback = " ".join(text_parts).strip()
+            feedback = _extract_text_from_response(response.json())
             if not feedback:
-                feedback = cls.build_fallback_feedback(move)
                 return {
-                    "feedback": feedback,
+                    "feedback": cls.build_fallback_feedback(move),
                     "source": "engine_fallback",
                     "ai_configured": True,
                 }
@@ -256,10 +348,75 @@ class GeminiCoachService:
                 await http_client.aclose()
 
     @classmethod
+    async def _explain_moves_chunk(
+        cls,
+        chunk: list[dict[str, Any]],
+        client: httpx.AsyncClient,
+    ) -> list[dict[str, Any]]:
+        api_key = cls.get_api_key()
+        model = cls.get_model()
+        system_instruction, user_prompt = cls.build_batch_prompt(chunk)
+
+        generation_config: dict[str, Any] = {
+            "temperature": 0.3,
+            "maxOutputTokens": max(400, len(chunk) * 75),
+            "responseMimeType": "application/json",
+        }
+        if "2.5" in model:
+            generation_config["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": generation_config,
+        }
+
+        url = f"{GEMINI_API_BASE}/{model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key or "",
+        }
+
+        by_ply: dict[int, str] = {}
+        try:
+            response = await cls._post_with_retry(client, url, payload, headers)
+            response.raise_for_status()
+            raw_text = _extract_text_from_response(response.json())
+            if raw_text:
+                by_ply = _parse_batch_json(raw_text)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            logger.warning("Gemini batch coaching chunk failed: %s", exc)
+
+        results: list[dict[str, Any]] = []
+        for move in chunk:
+            ply = move.get("ply")
+            feedback = by_ply.get(ply) if isinstance(ply, int) else None
+            if feedback:
+                results.append(
+                    {
+                        "ply": ply,
+                        "feedback": feedback,
+                        "source": "gemini",
+                        "ai_configured": True,
+                    }
+                )
+            else:
+                results.append(
+                    {
+                        "ply": ply,
+                        "feedback": cls.build_fallback_feedback(move),
+                        "source": "engine_fallback",
+                        "ai_configured": True,
+                    }
+                )
+        return results
+
+    @classmethod
     async def explain_moves_batch(
         cls,
         moves: list[dict[str, Any]],
-        concurrency: int = 5,
+        concurrency: int = 2,
+        chunk_size: int = DEFAULT_BATCH_CHUNK_SIZE,
     ) -> list[dict[str, Any]]:
         if not moves:
             return []
@@ -275,12 +432,17 @@ class GeminiCoachService:
                 for m in moves
             ]
 
-        semaphore = asyncio.Semaphore(concurrency)
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        chunks = [
+            moves[i : i + chunk_size] for i in range(0, len(moves), chunk_size)
+        ]
 
-            async def _run_one(move: dict[str, Any]) -> dict[str, Any]:
+        semaphore = asyncio.Semaphore(max(1, concurrency))
+        async with httpx.AsyncClient(timeout=35.0) as client:
+
+            async def _run_chunk(chunk: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 async with semaphore:
-                    result = await cls.explain_move(move, client=client)
-                    return {"ply": move.get("ply"), **result}
+                    return await cls._explain_moves_chunk(chunk, client=client)
 
-            return await asyncio.gather(*(_run_one(m) for m in moves))
+            chunk_results = await asyncio.gather(*(_run_chunk(c) for c in chunks))
+
+        return [item for group in chunk_results for item in group]
