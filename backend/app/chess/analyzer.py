@@ -10,7 +10,7 @@ from app.chess.classifier import (
 )
 from app.chess.game_context import get_game_context
 from app.chess.game_statistics import calculate_game_statistics
-from app.chess.opening_detector import detect_opening
+from app.chess.opening_detector import detect_opening, is_book_sequence
 
 
 class GameAnalyzer:
@@ -69,6 +69,8 @@ class GameAnalyzer:
         opening_info = detect_opening(game)
         board = game.board()
         move_analyses = []
+        played_san_history = []
+        in_book = True
 
         for move in game.mainline_moves():
             move_number = board.fullmove_number
@@ -88,6 +90,13 @@ class GameAnalyzer:
             best_move_uci = before["best_move_uci"]
             played_move_san = board.san(move)
             played_move_uci = move.uci()
+            played_san_history.append(played_move_san)
+
+            if in_book and is_book_sequence(played_san_history):
+                is_book_move = True
+            else:
+                in_book = False
+                is_book_move = False
 
             best_move = chess.Move.from_uci(best_move_uci) if best_move_uci else None
 
@@ -118,19 +127,27 @@ class GameAnalyzer:
                 0.0, best_expected_points - played_expected_points
             )
 
-            classification = classify_move(
-                best_score,
-                played_score,
-                color,
-                played_move_uci,
-                best_move_uci,
-                best_move_checkmates=best_board.is_checkmate(),
-                played_move_checkmates=played_board.is_checkmate(),
-                second_best_score=second_best_score,
-                board_before=board,
-                played_move=move,
-                legal_moves_count=legal_moves_count,
-            )
+            if is_book_move:
+                classification = {
+                    "classification": "book",
+                    "centipawn_loss": 0,
+                    "mate_distance_loss": None,
+                    "special": "book_move",
+                }
+            else:
+                classification = classify_move(
+                    best_score,
+                    played_score,
+                    color,
+                    played_move_uci,
+                    best_move_uci,
+                    best_move_checkmates=best_board.is_checkmate(),
+                    played_move_checkmates=played_board.is_checkmate(),
+                    second_best_score=second_best_score,
+                    board_before=board,
+                    played_move=move,
+                    legal_moves_count=legal_moves_count,
+                )
 
             board.push(move)
 

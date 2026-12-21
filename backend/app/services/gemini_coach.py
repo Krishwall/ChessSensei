@@ -133,7 +133,9 @@ class GeminiCoachService:
             "No markdown headers, no bullet points, no fluff. Reference concrete pieces, squares, or threats."
         )
 
-        if classification == "brilliant":
+        if classification == "book":
+            task_line = f"In 1 short sentence (max 22 words), explain the standard opening idea behind the book move {played_label}."
+        elif classification == "brilliant":
             task_line = f"In 1 short sentence (max 25 words), praise {played_label} as a brilliant major-piece sacrifice and state the winning tactical idea."
         elif classification == "great":
             task_line = f"In 1 short sentence (max 25 words), praise {played_label} as the only winning move on the board and explain why."
@@ -218,6 +220,8 @@ class GeminiCoachService:
         played_label = _format_move_label(move_number, color, played)
         best_label = _format_move_label(move_number, color, best) if best else None
 
+        if classification == "book":
+            return f"{played_label} is an established theory book move developing smoothly in the opening."
         if classification == "brilliant":
             return f"{played_label} (!!) is a brilliant major-piece sacrifice that creates a decisive winning attack."
         if classification == "great":

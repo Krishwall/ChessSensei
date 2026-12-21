@@ -1,6 +1,7 @@
 from collections import Counter, defaultdict
 
 CLASSIFICATIONS = [
+    "book",
     "brilliant",
     "great",
     "best",

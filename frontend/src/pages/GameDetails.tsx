@@ -43,6 +43,15 @@ interface ClassificationTheme {
 function getClassificationTheme(classification: string): ClassificationTheme {
   const value = (classification || '').toLowerCase();
 
+  if (value === 'book') {
+    return {
+      label: 'Book',
+      color: '#fbbf24',
+      bg: 'rgba(245, 158, 11, 0.16)',
+      border: 'rgba(251, 191, 36, 0.4)',
+      symbol: '📖',
+    };
+  }
   if (value.includes('brilliant')) {
     return {
       label: 'Brilliant',
@@ -85,7 +94,7 @@ function getClassificationTheme(classification: string): ClassificationTheme {
       color: '#a3e635',
       bg: 'rgba(132, 204, 22, 0.12)',
       border: 'rgba(163, 230, 53, 0.28)',
-      symbol: '',
+      symbol: '•',
     };
   }
   if (value === 'inaccuracy') {
@@ -1118,87 +1127,159 @@ export default function GameDetails() {
               )}
             </section>
 
-            {/* Compact Accuracy / Error Summary */}
-            {(whiteStats || blackStats) && (
+            {/* Full Move Classification Tally Counter */}
+            {(whiteStats || blackStats || game.move_analyses.length > 0) && (
               <section
                 className="glass-panel"
+                aria-label="Move classification tally"
                 style={{
                   padding: '14px 16px',
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
                 }}
               >
-                {[
-                  { label: game.white_player, stats: whiteStats, dot: '#f8fafc' },
-                  { label: game.black_player, stats: blackStats, dot: '#334155' },
-                ].map(({ label, stats, dot }) => (
-                  <div
-                    key={label}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      background: 'rgba(11, 14, 20, 0.55)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '7px',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        marginBottom: '6px',
-                      }}
-                    >
-                      <span
+                <span
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Move Tally
+                </span>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '10px',
+                  }}
+                >
+                  {[
+                    { label: game.white_player, color: 'white' as const, stats: whiteStats, dot: '#f8fafc' },
+                    { label: game.black_player, color: 'black' as const, stats: blackStats, dot: '#334155' },
+                  ].map(({ label, color, stats, dot }) => {
+                    const counts: Record<string, number> = {
+                      ...(stats?.classification_counts ?? {}),
+                    };
+                    if (!stats?.classification_counts) {
+                      for (const m of game.move_analyses) {
+                        if (m.color === color) {
+                          const key = (m.classification || '').toLowerCase();
+                          counts[key] = (counts[key] ?? 0) + 1;
+                        }
+                      }
+                    }
+
+                    const tallyItems = [
+                      { key: 'book', label: 'Book', sym: '📖', color: '#fbbf24' },
+                      { key: 'brilliant', label: 'Brilliant', sym: '!!', color: '#00e676' },
+                      { key: 'great', label: 'Great', sym: '!', color: '#3b82f6' },
+                      { key: 'best', label: 'Best', sym: '★', color: '#34d399' },
+                      { key: 'excellent', label: 'Excellent', sym: '✓', color: '#4ade80' },
+                      { key: 'good', label: 'Good', sym: '•', color: '#a3e635' },
+                      { key: 'inaccuracy', label: 'Inaccuracy', sym: '?!', color: '#facc15' },
+                      { key: 'mistake', label: 'Mistake', sym: '?', color: '#fb923c' },
+                      { key: 'blunder', label: 'Blunder', sym: '??', color: '#fb7185' },
+                    ];
+
+                    return (
+                      <div
+                        key={label}
                         style={{
-                          width: '10px',
-                          height: '10px',
-                          borderRadius: '3px',
-                          background: dot,
-                          border: '1px solid var(--border-strong)',
-                        }}
-                      />
-                      <span
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          background: 'rgba(11, 14, 20, 0.55)',
+                          border: '1px solid var(--border-subtle)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
                         }}
                       >
-                        {label}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '10px',
-                        fontSize: '11.5px',
-                        fontFamily: 'var(--font-mono)',
-                        color: 'var(--text-secondary)',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span style={{ color: '#00e676' }}>
-                        {stats?.classification_counts?.brilliant ?? 0} !!
-                      </span>
-                      <span style={{ color: '#3b82f6' }}>
-                        {stats?.classification_counts?.great ?? 0} !
-                      </span>
-                      <span style={{ color: '#fb7185' }}>
-                        {stats?.blunders ?? 0} ??
-                      </span>
-                      <span style={{ color: '#fb923c' }}>
-                        {stats?.mistakes ?? 0} ?
-                      </span>
-                      <span style={{ color: '#facc15' }}>
-                        {stats?.inaccuracies ?? 0} ?!
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '7px',
+                            fontSize: '13px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '10px',
+                              height: '10px',
+                              borderRadius: '3px',
+                              background: dot,
+                              border: '1px solid var(--border-strong)',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span
+                            style={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {label}
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr auto',
+                            rowGap: '3px',
+                            columnGap: '8px',
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          {tallyItems.map((item) => (
+                            <div key={item.key} style={{ display: 'contents' }}>
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  color: 'var(--text-secondary)',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: 'var(--font-mono)',
+                                    fontWeight: 700,
+                                    color: item.color,
+                                    minWidth: '18px',
+                                    textAlign: 'center',
+                                  }}
+                                >
+                                  {item.sym}
+                                </span>
+                                {item.label}
+                              </span>
+                              <span
+                                style={{
+                                  fontFamily: 'var(--font-mono)',
+                                  fontWeight: 700,
+                                  color:
+                                    (counts[item.key] ?? 0) > 0
+                                      ? item.color
+                                      : 'var(--text-muted)',
+                                }}
+                              >
+                                {counts[item.key] ?? 0}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </section>
             )}
 
@@ -1232,10 +1313,12 @@ export default function GameDetails() {
                 }}
               >
                 {[
+                  { sym: '📖', label: 'Book', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.14)' },
                   { sym: '!!', label: 'Brilliant', color: '#00e676', bg: 'rgba(0, 230, 118, 0.14)' },
                   { sym: '!', label: 'Great', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
                   { sym: '★', label: 'Best', color: '#34d399', bg: 'rgba(16, 185, 129, 0.14)' },
                   { sym: '✓', label: 'Excellent', color: '#4ade80', bg: 'rgba(34, 197, 94, 0.12)' },
+                  { sym: '•', label: 'Good', color: '#a3e635', bg: 'rgba(132, 204, 22, 0.12)' },
                   { sym: '?!', label: 'Inaccuracy', color: '#facc15', bg: 'rgba(234, 179, 8, 0.14)' },
                   { sym: '?', label: 'Mistake', color: '#fb923c', bg: 'rgba(249, 115, 22, 0.14)' },
                   { sym: '??', label: 'Blunder', color: '#fb7185', bg: 'rgba(244, 63, 94, 0.16)' },

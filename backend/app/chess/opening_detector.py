@@ -65,6 +65,18 @@ OPENING_REGISTRY: dict[tuple[str, ...], dict] = {
     for entry in OPENINGS_CATALOG
 }
 
+# Every SAN prefix of any catalog opening/variation is considered a book move sequence.
+BOOK_PREFIXES: set[tuple[str, ...]] = {
+    tuple(entry["moves"][:length])
+    for entry in OPENINGS_CATALOG
+    for length in range(1, len(entry["moves"]) + 1)
+}
+
+
+def is_book_sequence(played_moves: list[str] | tuple[str, ...]) -> bool:
+    """Return True while the played SAN move sequence follows a known book line."""
+    return tuple(played_moves) in BOOK_PREFIXES
+
 
 def get_header_value(headers, key):
     value = headers.get(key)

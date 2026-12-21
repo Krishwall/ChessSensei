@@ -3,7 +3,11 @@ import io
 import chess
 import chess.pgn
 
-from app.chess.opening_detector import OPENINGS_CATALOG, detect_opening
+from app.chess.opening_detector import (
+    OPENINGS_CATALOG,
+    detect_opening,
+    is_book_sequence,
+)
 
 
 def create_game(moves):
@@ -123,6 +127,13 @@ def test_detect_variation_from_catalog():
     assert result["name"] == "Sicilian Defense"
     assert result["variation"] == "Najdorf Variation"
     assert result["source"] == "move_sequence"
+
+
+def test_is_book_sequence_tracks_catalog_prefixes():
+    assert is_book_sequence(["e4"]) is True
+    assert is_book_sequence(["e4", "e5", "Nf3", "Nc6", "Bb5"]) is True
+    assert is_book_sequence(["d4", "d5", "e4", "dxe4", "Nc3", "Nf6", "f3", "exf3"]) is True
+    assert is_book_sequence(["a3", "h5", "Nh3"]) is False
 
 
 def test_all_catalog_openings_have_more_than_four_plies_and_legal_san():
