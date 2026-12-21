@@ -68,9 +68,8 @@ def is_winning_major_piece_sacrifice(
     if best_mate is not None and best_mate > 0:
         if played_mate is None or played_mate <= 0:
             return False
-    elif best_cp is not None and played_cp is not None:
-        if best_cp - played_cp > 20:
-            return False
+    elif best_cp is not None and played_cp is not None and (best_cp - played_cp > 20):
+        return False
 
     board_after = board_before.copy()
     captured_piece = board_before.piece_at(played_move.to_square)
@@ -125,6 +124,70 @@ def is_winning_major_piece_sacrifice(
                 cheapest_opp is not None
                 and cheapest_opp > 0
                 and cheapest_opp < piece_value
+            ):
+                return True
+
+    return False
+
+
+def is_piece_loss_without_equal_exchange(
+    board_before: chess.Board | None,
+    played_move: chess.Move | None,
+) -> bool:
+    """
+    Return True if the played move loses a minor or major piece (>= 3 pawns)
+    without capturing an equal-value piece in return.
+    """
+    if board_before is None or played_move is None:
+        return False
+
+    perspective = board_before.turn
+    opponent = not perspective
+
+    moved_piece = board_before.piece_at(played_move.from_square)
+    captured_piece = board_before.piece_at(played_move.to_square)
+    moved_val = PIECE_VALUES.get(moved_piece.piece_type, 0) if moved_piece else 0
+    captured_val = PIECE_VALUES.get(captured_piece.piece_type, 0) if captured_piece else 0
+
+    board_after = board_before.copy()
+    board_after.push(played_move)
+
+    # 1. Moved piece (>= 3) lands on an attacked square without equal compensation.
+    if moved_val >= 3 and board_after.attackers(opponent, played_move.to_square):
+        defended = board_after.is_attacked_by(perspective, played_move.to_square)
+        cheapest_opp = _cheapest_attacker_value(
+            board_after, opponent, played_move.to_square
+        )
+        if not defended and (moved_val - captured_val) >= 3:
+            return True
+        if (
+            cheapest_opp is not None
+            and cheapest_opp > 0
+            and cheapest_opp < moved_val
+            and (moved_val - cheapest_opp) > captured_val
+        ):
+            return True
+
+    # 2. Another friendly piece (>= 3) is left hanging without equal capture.
+    for sq in chess.SQUARES:
+        if sq == played_move.to_square:
+            continue
+        piece = board_after.piece_at(sq)
+        if piece is None or piece.color != perspective:
+            continue
+        piece_val = PIECE_VALUES.get(piece.piece_type, 0)
+        if piece_val < 3:
+            continue
+        if board_after.attackers(opponent, sq):
+            defended = board_after.is_attacked_by(perspective, sq)
+            cheapest_opp = _cheapest_attacker_value(board_after, opponent, sq)
+            if not defended and (piece_val - captured_val) >= 3:
+                return True
+            if (
+                cheapest_opp is not None
+                and cheapest_opp > 0
+                and cheapest_opp < piece_val
+                and (piece_val - cheapest_opp) > captured_val
             ):
                 return True
 
@@ -341,7 +404,16 @@ def classify_move(
         }
 
     # Ordinary centipawn comparison.
-    loss = max(0, best.score() - played.score())
+    best_cp = best.score()
+    played_cp = played.score()
+    loss = max(0, best_cp - played_cp)
+
+    piece_lost = is_piece_loss_without_equal_exchange(board_before, played_move)
+    leads_to_losing = (
+        (best_cp >= -50 and played_cp <= -150)
+        or (best_cp >= 150 and played_cp <= 0)
+        or (loss >= 350 and played_cp < 250)
+    )
 
     if loss <= 10:
         classification = "excellent"
@@ -351,8 +423,10 @@ def classify_move(
         classification = "inaccuracy"
     elif loss <= 150:
         classification = "mistake"
-    else:
+    elif (piece_lost and loss >= 180) or leads_to_losing:
         classification = "blunder"
+    else:
+        classification = "mistake"
 
     return {
         "classification": classification,

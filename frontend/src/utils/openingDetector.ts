@@ -11,41 +11,37 @@ export interface OpeningMatch extends OpeningCatalogEntry {
   justReached: boolean;
 }
 
+const MIN_OPENING_PLIES = 5; // Strictly more than 4 plies in PGN
 const CATALOG = openingsCatalog as OpeningCatalogEntry[];
 
 function normalizeSan(san: string): string {
   return san.replace(/[!?]+$/g, '').trim();
 }
 
+const OPENING_MAP = new Map<string, OpeningCatalogEntry>();
+for (const entry of CATALOG) {
+  if (entry.moves.length >= MIN_OPENING_PLIES) {
+    OPENING_MAP.set(entry.moves.map(normalizeSan).join(' '), entry);
+  }
+}
+
 export function detectOpeningAtPly(
   playedMoves: string[]
 ): OpeningMatch | null {
-  if (playedMoves.length === 0) return null;
+  if (playedMoves.length < MIN_OPENING_PLIES) return null;
 
-  const normalizedPlayed = playedMoves.map(normalizeSan);
-  let best: OpeningCatalogEntry | null = null;
+  const normalized = playedMoves.map(normalizeSan);
 
-  for (const entry of CATALOG) {
-    if (entry.moves.length > normalizedPlayed.length) continue;
-    if (best && entry.moves.length <= best.moves.length) continue;
-
-    let matches = true;
-    for (let i = 0; i < entry.moves.length; i++) {
-      if (normalizeSan(entry.moves[i]) !== normalizedPlayed[i]) {
-        matches = false;
-        break;
-      }
-    }
-
-    if (matches) {
-      best = entry;
+  for (let len = normalized.length; len >= MIN_OPENING_PLIES; len--) {
+    const key = normalized.slice(0, len).join(' ');
+    const match = OPENING_MAP.get(key);
+    if (match) {
+      return {
+        ...match,
+        justReached: match.moves.length === normalized.length,
+      };
     }
   }
 
-  if (!best) return null;
-
-  return {
-    ...best,
-    justReached: best.moves.length === normalizedPlayed.length,
-  };
+  return null;
 }

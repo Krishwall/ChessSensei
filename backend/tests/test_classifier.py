@@ -247,3 +247,39 @@ def test_major_piece_sacrifice_not_brilliant_when_losing():
     )
 
     assert result["classification"] != "brilliant"
+
+
+def test_wrong_move_still_winning_without_piece_loss_is_mistake():
+    best = chess.engine.PovScore(chess.engine.Cp(650), chess.WHITE)
+    played = chess.engine.PovScore(chess.engine.Cp(430), chess.WHITE)
+
+    result = classify_move(
+        best,
+        played,
+        "white",
+        "e2e3",
+        "e2e4",
+    )
+
+    assert result["classification"] == "mistake"
+    assert result["centipawn_loss"] == 220
+
+
+def test_hanging_piece_without_equal_exchange_is_blunder():
+    # White moves Knight from f3 to g5 where Black pawn on h6 captures it for free
+    board = chess.Board("rnbqkbnr/pppp1pp1/7p/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3")
+    move = chess.Move.from_uci("f3g5")
+    best = chess.engine.PovScore(chess.engine.Cp(40), chess.WHITE)
+    played = chess.engine.PovScore(chess.engine.Cp(-260), chess.WHITE)
+
+    result = classify_move(
+        best,
+        played,
+        "white",
+        "f3g5",
+        "f1c4",
+        board_before=board,
+        played_move=move,
+    )
+
+    assert result["classification"] == "blunder"

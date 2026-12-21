@@ -1202,6 +1202,74 @@ export default function GameDetails() {
               </section>
             )}
 
+            {/* Symbol Legend Box */}
+            <section
+              className="glass-panel"
+              aria-label="Move classification symbol legend"
+              style={{
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                Symbol Guide
+              </span>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}
+              >
+                {[
+                  { sym: '!!', label: 'Brilliant', color: '#00e676', bg: 'rgba(0, 230, 118, 0.14)' },
+                  { sym: '!', label: 'Great', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
+                  { sym: '★', label: 'Best', color: '#34d399', bg: 'rgba(16, 185, 129, 0.14)' },
+                  { sym: '✓', label: 'Excellent', color: '#4ade80', bg: 'rgba(34, 197, 94, 0.12)' },
+                  { sym: '?!', label: 'Inaccuracy', color: '#facc15', bg: 'rgba(234, 179, 8, 0.14)' },
+                  { sym: '?', label: 'Mistake', color: '#fb923c', bg: 'rgba(249, 115, 22, 0.14)' },
+                  { sym: '??', label: 'Blunder', color: '#fb7185', bg: 'rgba(244, 63, 94, 0.16)' },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 9px',
+                      borderRadius: '999px',
+                      background: item.bg,
+                      border: `1px solid ${item.color}40`,
+                      fontSize: '11.5px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 700,
+                        color: item.color,
+                      }}
+                    >
+                      {item.sym}
+                    </span>
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             {/* Move Explorer */}
             <section
               className="glass-panel"

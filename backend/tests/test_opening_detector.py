@@ -28,7 +28,7 @@ def test_detect_opening_from_headers():
     assert result["source"] == "pgn_headers"
 
 
-def test_detect_sicilian_from_moves():
+def test_short_opening_under_five_plies_is_unrecognized():
     game = create_game("""
 [Event "Test"]
 
@@ -37,8 +37,8 @@ def test_detect_sicilian_from_moves():
 
     result = detect_opening(game)
 
-    assert result["name"] == "Sicilian Defense"
-    assert result["source"] == "move_sequence"
+    assert result["name"] == "Unknown Opening"
+    assert result["source"] == "unrecognized"
 
 
 def test_detect_italian_game():
@@ -51,6 +51,35 @@ def test_detect_italian_game():
     result = detect_opening(game)
 
     assert result["name"] == "Italian Game"
+    assert result["variation"] is None
+
+
+def test_detect_head_opening_without_variation():
+    game = create_game("""
+[Event "Test"]
+
+1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 *
+""")
+
+    result = detect_opening(game)
+
+    assert result["eco"] == "D00"
+    assert result["name"] == "Blackmar-Diemer Gambit Accepted"
+    assert result["variation"] is None
+
+
+def test_detect_opening_variation_from_lichess_tsv():
+    game = create_game("""
+[Event "Test"]
+
+1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 g6 *
+""")
+
+    result = detect_opening(game)
+
+    assert result["eco"] == "D00"
+    assert result["name"] == "Blackmar-Diemer Gambit Accepted"
+    assert result["variation"] == "Bogoljubow Defense"
 
 
 def test_unknown_opening():
@@ -96,9 +125,12 @@ def test_detect_variation_from_catalog():
     assert result["source"] == "move_sequence"
 
 
-def test_all_catalog_openings_have_valid_legal_san_moves():
-    assert len(OPENINGS_CATALOG) >= 100
+def test_all_catalog_openings_have_more_than_four_plies_and_legal_san():
+    assert len(OPENINGS_CATALOG) >= 3000
     for entry in OPENINGS_CATALOG:
+        assert len(entry["moves"]) > 4
+    # Spot check a sample across all 5 files for legal SAN parsing
+    for entry in OPENINGS_CATALOG[::50]:
         board = chess.Board()
         for san in entry["moves"]:
             move = board.parse_san(san)

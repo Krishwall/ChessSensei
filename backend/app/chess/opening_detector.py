@@ -1,20 +1,61 @@
-import json
+import csv
+import re
 from pathlib import Path
 
 import chess
 import chess.pgn
 
-CATALOG_PATH = Path(__file__).with_name("openings_catalog.json")
+LICHESS_DIR = Path(__file__).with_name("lichess_openings")
+TSV_FILES = ("a.tsv", "b.tsv", "c.tsv", "d.tsv", "e.tsv")
+MIN_OPENING_PLIES = 5  # Strictly more than 4 plies (half-moves) in PGN
+MOVE_NUMBER_RE = re.compile(r"^\d+\.+$")
+
+
+def parse_pgn_moves(pgn_text: str) -> list[str]:
+    tokens = pgn_text.strip().split()
+    return [tok for tok in tokens if not MOVE_NUMBER_RE.match(tok)]
+
+
+def split_opening_name(full_name: str) -> tuple[str, str | None]:
+    if ": " in full_name:
+        head, variation = full_name.split(": ", 1)
+        return head.strip(), variation.strip()
+    return full_name.strip(), None
 
 
 def load_openings_catalog() -> list[dict]:
-    with CATALOG_PATH.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+    entries: list[dict] = []
+    for filename in TSV_FILES:
+        path = LICHESS_DIR / filename
+        if not path.exists():
+            continue
+        with path.open("r", encoding="utf-8") as fh:
+            reader = csv.DictReader(fh, delimiter="\t")
+            for row in reader:
+                eco = (row.get("eco") or "").strip() or None
+                raw_name = (row.get("name") or "").strip()
+                pgn_text = (row.get("pgn") or "").strip()
+                if not raw_name or not pgn_text:
+                    continue
+                moves = parse_pgn_moves(pgn_text)
+                if len(moves) < MIN_OPENING_PLIES:
+                    continue
+                head_name, variation = split_opening_name(raw_name)
+                entries.append(
+                    {
+                        "eco": eco,
+                        "name": head_name,
+                        "variation": variation,
+                        "full_name": raw_name,
+                        "moves": moves,
+                    }
+                )
+    return entries
 
 
 OPENINGS_CATALOG = load_openings_catalog()
 
-# Sequence-keyed registry built from the external openings catalog.
+# Sequence-keyed registry built from the Lichess openings TSV files (>4 plies).
 OPENING_REGISTRY: dict[tuple[str, ...], dict] = {
     tuple(entry["moves"]): {
         "eco": entry.get("eco"),
@@ -43,6 +84,8 @@ def detect_opening_from_headers(headers):
     variation = get_header_value(headers, "Variation")
 
     if name or eco:
+        if name and ": " in name and not variation:
+            name, variation = split_opening_name(name)
         return {
             "eco": eco,
             "name": name,
@@ -55,7 +98,8 @@ def detect_opening_from_headers(headers):
 
 def detect_opening_from_moves(board):
     """
-    Identify an opening and variation using the longest matching SAN prefix.
+    Identify an opening and variation using the longest matching SAN prefix
+    from the Lichess openings catalog (>4 plies).
     """
     current_board = chess.Board()
     played_moves = []
@@ -64,18 +108,19 @@ def detect_opening_from_moves(board):
         played_moves.append(current_board.san(move))
         current_board.push(move)
 
+    if len(played_moves) < MIN_OPENING_PLIES:
+        return None
+
     best_match = None
     best_length = 0
 
-    for sequence, opening in OPENING_REGISTRY.items():
-        sequence_length = len(sequence)
-
-        if sequence_length <= best_length:
-            continue
-
-        if tuple(played_moves[:sequence_length]) == sequence:
+    for length in range(len(played_moves), MIN_OPENING_PLIES - 1, -1):
+        prefix = tuple(played_moves[:length])
+        opening = OPENING_REGISTRY.get(prefix)
+        if opening is not None:
             best_match = opening
-            best_length = sequence_length
+            best_length = length
+            break
 
     if best_match is None:
         return None
@@ -90,7 +135,7 @@ def detect_opening_from_moves(board):
 def detect_opening(game: chess.pgn.Game):
     """
     Detect opening using PGN metadata first,
-    then fall back to the move sequence catalog.
+    then fall back to the Lichess move sequence catalog.
     """
     header_result = detect_opening_from_headers(game.headers)
 
